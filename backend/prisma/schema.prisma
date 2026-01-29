@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  profileUrl String     @default("https://cdn.pixabay.com/photo/2023/02/18/11/00/icon-7797704_640.png")
+  provider String  @default("PASSWORD")
+  createdAt DateTime @default(now())
+
+  posts     Post[]
+  comments  Comment[]
+  likes     Like[]
+
+  followers Follow[]  @relation("UserFollowers")
+  following Follow[]  @relation("UserFollowing")
+
+  savedPosts SavedPost[]
+}
+
+model Follow {
+  followerId Int
+  followeeId Int
+  createdAt  DateTime @default(now())
+
+  follower   User     @relation("UserFollowers", fields: [followerId], references: [id])
+  followee   User     @relation("UserFollowing", fields: [followeeId], references: [id])
+
+  @@id([followerId, followeeId]) // unique follow pair
+}
+
+model Post {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+
+  contentURL  String?
+  textContent String?
+  caption     String?
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  isDeleted   Boolean   @default(false)
+
+  // Relations
+  user        User      @relation(fields: [userId], references: [id])
+  comments    Comment[]
+  likes       Like[]
+  savedBy    SavedPost[]
+}
+
+model Comment {
+  id        Int       @id @default(autoincrement())
+  postId    Int
+  userId    Int
+  comment   String
+
+  parentId  Int?                        
+  parent    Comment? @relation("CommentReplies", fields: [parentId], references: [id])
+  replies   Comment[] @relation("CommentReplies")
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  post      Post      @relation(fields: [postId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+}
+
+
+model Like {
+  id        Int       @id @default(autoincrement())
+  postId    Int
+  userId    Int
+
+  createdAt DateTime  @default(now())
+
+  // Relations
+  post      Post      @relation(fields: [postId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@unique([postId, userId]) // prevent duplicate likes
+}
+
+model SavedPost {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  postId    Int
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+  post      Post     @relation(fields: [postId], references: [id])
+
+  @@unique([userId, postId]) // prevent saving same post twice
+}
+
